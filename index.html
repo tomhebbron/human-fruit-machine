@@ -910,11 +910,11 @@
           <p style="font-size:0.78rem;color:var(--text-dim);margin-bottom:0.4rem">What each prize costs the stall in pence — used to calculate profit in the calibration sim.</p>
           <div class="setting-row">
             <label>Pair prize cost (p)</label>
-            <input type="number" id="s-pence-two" min="0" max="500" value="20">
+            <input type="number" id="s-pence-two" min="0" max="500" value="1">
           </div>
           <div class="setting-row">
             <label>3-of-a-kind prize cost (p)</label>
-            <input type="number" id="s-pence-three" min="0" max="500" value="50">
+            <input type="number" id="s-pence-three" min="0" max="500" value="5">
           </div>
           <div class="setting-row">
             <label>Jackpot prize cost (p)</label>
@@ -1030,7 +1030,7 @@
 <script>
 'use strict';
 
-const VERSION = '2026-12-04.2';
+const VERSION = '2026-12-04.3';
 
 // ═══════════════════════════════════════════════════════════════
 //  FRUITS
@@ -1166,7 +1166,7 @@ const DEFAULTS = {
     three:   'A gold coin! 🪙',
     jackpot: 'JACKPOT — a chocolate Santa! 🎅',
   },
-  prizePence: { two: 1, three: 11, jackpot: 400 },
+  prizePence: { two: 1, three: 5, jackpot: 200 },
   // Pricing: "goesPerToken goes for tokenPence" (e.g. 3 goes for a £1 token).
   // Price per go = tokenPence / goesPerToken. Used for revenue/profit in the sim.
   goesPerToken: 1,
@@ -2511,8 +2511,8 @@ function syncSettingsUI() {
   document.getElementById('s-prize-two').value     = cfg.prizes.two;
   document.getElementById('s-prize-three').value   = cfg.prizes.three;
   document.getElementById('s-prize-jackpot').value = cfg.prizes.jackpot;
-  document.getElementById('s-pence-two').value     = cfg.prizePence?.two     ?? 20;
-  document.getElementById('s-pence-three').value   = cfg.prizePence?.three   ?? 50;
+  document.getElementById('s-pence-two').value     = cfg.prizePence?.two     ?? 1;
+  document.getElementById('s-pence-three').value   = cfg.prizePence?.three   ?? 5;
   document.getElementById('s-pence-jackpot').value = cfg.prizePence?.jackpot ?? 200;
   document.getElementById('s-goes-per-token').value = cfg.goesPerToken ?? 1;
   document.getElementById('s-token-pence').value    = cfg.tokenPence   ?? 100;
