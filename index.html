@@ -458,6 +458,7 @@
     .wiring-table th { text-align: left; color: var(--gold); font-size: 0.75rem; text-transform: uppercase; padding: 0.3rem 0.4rem; border-bottom: 1px solid rgba(255,255,255,0.15); }
     .wiring-table td { padding: 0.4rem; border-bottom: 1px solid rgba(255,255,255,0.06); }
     .wdot { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 50%; vertical-align: middle; margin-right: 0.3rem; }
+    .sym { height: 1em; width: 1em; vertical-align: -0.12em; }
     .key-pill {
       background: var(--surface2);
       border: 1px solid rgba(255,255,255,0.12);
@@ -1070,17 +1071,40 @@
 <script>
 'use strict';
 
-const VERSION = '2026-12-04.5';
+const VERSION = '2026-12-04.6';
 
 // ═══════════════════════════════════════════════════════════════
 //  FRUITS
 // ═══════════════════════════════════════════════════════════════
+const SVG_BAUBLE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' +
+  '<defs><radialGradient id="g" cx="36%" cy="32%" r="70%"><stop offset="0" stop-color="#fff"/><stop offset="0.35" stop-color="#d9dde3"/>' +
+  '<stop offset="0.8" stop-color="#8f96a3"/><stop offset="1" stop-color="#666d7a"/></radialGradient></defs>' +
+  '<circle cx="32" cy="38" r="22" fill="url(#g)" stroke="#5d6470" stroke-width="1.5"/>' +
+  '<path d="M26 14 Q32 4 38 14" fill="none" stroke="#8f96a3" stroke-width="2.5" stroke-linecap="round"/>' +
+  '<rect x="25" y="13" width="14" height="9" rx="2" fill="#c9ced6" stroke="#5d6470" stroke-width="1.5"/>' +
+  '<ellipse cx="23" cy="29" rx="6" ry="4" fill="#fff" opacity="0.8" transform="rotate(-35 23 29)"/></svg>';
+
+const SVG_CANE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' +
+  '<defs><pattern id="s" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(40)">' +
+  '<rect width="11" height="11" fill="#fff"/><rect width="5.5" height="11" fill="#d91e2e"/></pattern>' +
+  '<mask id="m"><path d="M40 58V26A12 12 0 0 0 16 26V31" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/></mask></defs>' +
+  '<path d="M40 58V26A12 12 0 0 0 16 26V31" fill="none" stroke="#8c1019" stroke-width="12.5" stroke-linecap="round"/>' +
+  '<rect width="64" height="64" fill="url(#s)" mask="url(#m)"/></svg>';
+
+// HTML for a symbol: drawn image if it has one, else its emoji. Sized by the
+// surrounding font-size so it drops in wherever an emoji was.
+function symHtml(f) {
+  return f.svg
+    ? '<img class="sym" alt="' + f.name + '" src="data:image/svg+xml,' + encodeURIComponent(f.svg) + '">'
+    : f.emoji;
+}
+
 const FRUITS = [
-  // Christmas fair symbols. No bauble / candy cane emoji exists, so these are
-  // the nearest lookalikes; swap the emoji here if you find better.
+  // Christmas fair symbols. Bauble and candy cane have no good emoji, so they
+  // are drawn as SVG (see symHtml); `emoji` is only the plain-text fallback.
   { id: 'present',    emoji: '🎁', name: 'Present',    weight: 22 },
-  { id: 'bauble',     emoji: '🔮', name: 'Bauble',     weight: 22 },
-  { id: 'candycane',  emoji: '🍬', name: 'Candy Cane', weight: 22 },
+  { id: 'bauble',     emoji: '⚪', name: 'Bauble',     weight: 22, svg: SVG_BAUBLE },
+  { id: 'candycane',  emoji: '🍬', name: 'Candy Cane', weight: 22, svg: SVG_CANE },
   { id: 'coin',       emoji: '🪙', name: 'Gold Coin',  weight:  4 },
   { id: 'cherry',     emoji: '🍒', name: 'Cherry',     weight: 22 },
   { id: 'lemon',      emoji: '🍋', name: 'Lemon',      weight: 20 },
@@ -1928,6 +1952,17 @@ function triggerEgg(n) {
 // ═══════════════════════════════════════════════════════════════
 const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
 let cfg          = loadCfg();
+
+// Idle reel faces (before the first spin): real symbols, not the markup placeholders.
+(function () {
+  const f = (id) => FRUITS.find(x => x.id === id);
+  const idle = [['candycane','present','bauble'], ['present','bauble','candycane'], ['bauble','candycane','present']];
+  idle.forEach((r, i) => {
+    document.getElementById('above-' + i).innerHTML = symHtml(f(r[0]));
+    document.getElementById('emoji-' + i).innerHTML = symHtml(f(r[1]));
+    document.getElementById('below-' + i).innerHTML = symHtml(f(r[2]));
+  });
+})();
 // Resting state with no game in progress: 'nocoin' if a coin is required,
 // otherwise straight to 'ready' so players can just pull the lever.
 function idleState() { return cfg.requireCoin ? 'nocoin' : 'ready'; }
@@ -1961,21 +1996,21 @@ function startReelAnim(i) {
   document.getElementById('reel-' + i).className = 'reel spinning';
   document.getElementById('name-' + i).textContent = '';
   const vp = reelVisualPool();
-  const pick = () => vp[Math.floor(Math.random() * vp.length)].emoji;
+  const pick = () => symHtml(vp[Math.floor(Math.random() * vp.length)]);
   reelTimers[i] = setInterval(() => {
-    document.getElementById('emoji-' + i).textContent = pick();
-    document.getElementById('above-' + i).textContent = pick();
-    document.getElementById('below-' + i).textContent = pick();
+    document.getElementById('emoji-' + i).innerHTML = pick();
+    document.getElementById('above-' + i).innerHTML = pick();
+    document.getElementById('below-' + i).innerHTML = pick();
   }, 72);
 }
 
 function lockReel(i, fruit) {
   clearInterval(reelTimers[i]);
   const vp = reelVisualPool();
-  const pick = () => vp[Math.floor(Math.random() * vp.length)].emoji;
-  document.getElementById('emoji-' + i).textContent = fruit.emoji;
-  document.getElementById('above-' + i).textContent = pick();
-  document.getElementById('below-' + i).textContent = pick();
+  const pick = () => symHtml(vp[Math.floor(Math.random() * vp.length)]);
+  document.getElementById('emoji-' + i).innerHTML = symHtml(fruit);
+  document.getElementById('above-' + i).innerHTML = pick();
+  document.getElementById('below-' + i).innerHTML = pick();
   document.getElementById('name-'  + i).textContent = fruit.name;
   document.getElementById('reel-'  + i).className   = 'reel stopped';
 }
@@ -1986,7 +2021,7 @@ function resetReels() {
     clearInterval(reelTimers[i]);
     document.getElementById('reel-'  + i).className   = 'reel';
     document.getElementById('name-'  + i).textContent = '';
-    document.getElementById('emoji-' + i).textContent = (pool[i] || pool[0]).emoji;
+    document.getElementById('emoji-' + i).innerHTML = symHtml(pool[i] || pool[0]);
   });
 }
 
@@ -1999,18 +2034,18 @@ function showBanner(result) {
   if (result.type === 'jackpot') {
     const jf = result.match || jackpotFruit();
     banner.classList.add('jackpot');
-    document.getElementById('prize-headline').textContent = jf.emoji + ' JACKPOT! ' + jf.emoji;
+    document.getElementById('prize-headline').innerHTML = symHtml(jf) + ' JACKPOT! ' + symHtml(jf);
     document.getElementById('prize-detail').textContent   = jf.name + ' × 3!';
     document.getElementById('prize-award').textContent    = '🏆 ' + cfg.prizes.jackpot;
   } else if (result.type === 'three') {
     banner.classList.add('win');
     document.getElementById('prize-headline').textContent = '🎰 THREE OF A KIND!';
-    document.getElementById('prize-detail').textContent   = result.match.emoji + ' ' + result.match.name + ' × 3';
+    document.getElementById('prize-detail').innerHTML   = symHtml(result.match) + ' ' + result.match.name + ' × 3';
     document.getElementById('prize-award').textContent    = '🎁 ' + cfg.prizes.three;
   } else if (result.type === 'two') {
     banner.classList.add('win');
     document.getElementById('prize-headline').textContent = '🎉 PAIR!';
-    document.getElementById('prize-detail').textContent   = result.match.emoji + ' ' + result.match.name + ' × 2';
+    document.getElementById('prize-detail').innerHTML   = symHtml(result.match) + ' ' + result.match.name + ' × 2';
     document.getElementById('prize-award').textContent    = '🎁 ' + cfg.prizes.two;
   } else {
     banner.classList.add('lose');
@@ -2027,7 +2062,7 @@ function hideBanner() {
 function updatePrizeBoard() {
   const jf = jackpotFruit();
   document.getElementById('prize-board').innerHTML = [
-    `<span class="pb-entry pb-jackpot">${jf.emoji}×3 → ${cfg.prizes.jackpot}</span>`,
+    `<span class="pb-entry pb-jackpot">${symHtml(jf)}×3 → ${cfg.prizes.jackpot}</span>`,
     `<span class="pb-entry pb-three">3-of-a-kind → ${cfg.prizes.three}</span>`,
     `<span class="pb-entry pb-two">Pair → ${cfg.prizes.two}</span>`,
   ].join('');
@@ -2128,10 +2163,10 @@ function volRender() {
   if (state === 'result' && _lastResult) {
     const r     = _lastResult;
     const cls   = r.type === 'jackpot' ? 'jackpot' : r.type === 'none' ? 'lose' : 'win';
-    const head  = { jackpot: jackpotFruit().emoji + ' JACKPOT! ' + jackpotFruit().emoji, three: 'THREE OF A KIND!', two: 'PAIR!', none: 'NO WIN' }[r.type];
+    const head  = { jackpot: symHtml(jackpotFruit()) + ' JACKPOT! ' + symHtml(jackpotFruit()), three: 'THREE OF A KIND!', two: 'PAIR!', none: 'NO WIN' }[r.type];
     const prize = r.type === 'none' ? 'Better luck next time! 🤞' : '🎁 ' + cfg.prizes[r.type];
     const fruits = (_volReels || []).map(f =>
-      `<span class="${r.match && f.id === r.match.id ? '' : 'dim'}">${f.emoji}</span>`).join(' ');
+      `<span class="${r.match && f.id === r.match.id ? '' : 'dim'}">${symHtml(f)}</span>`).join(' ');
     line.textContent = 'Result';
     main.innerHTML = `<div class="vol-result ${cls}">
       <div class="vr-head">${head}</div>
@@ -2156,7 +2191,7 @@ function volTickSpin() {
     const col = document.getElementById('vc-' + i);
     if (!col) return;
     const revealed = el >= reveal;
-    document.getElementById('vc-fruit-' + i).textContent = revealed ? _volReels[i].emoji : '❓';
+    document.getElementById('vc-fruit-' + i).innerHTML = revealed ? symHtml(_volReels[i]) : '❓';
     document.getElementById('vc-name-'  + i).textContent = revealed ? _volReels[i].name  : '';
     const left = stops[i] - el;
     const cnt  = document.getElementById('vc-count-' + i);
@@ -2262,7 +2297,7 @@ function startSpin() {
   // Stall helpers can glance at it and start reaching for the right fruit
   // while the player is still watching the spinning reels.
   const vp = document.getElementById('vol-preview');
-  document.getElementById('vol-fruits').textContent = chosenReels.map(r => r.emoji).join('  ');
+  document.getElementById('vol-fruits').innerHTML = chosenReels.map(symHtml).join('  ');
   setTimeout(() => { vp.style.display = 'flex'; }, vr);
 
   setTimeout(() => { lockReel(0, chosenReels[0]); sendToEsp32({ t: 'reel', n: 0 }); }, t0);
@@ -2526,7 +2561,7 @@ function syncSettingsUI() {
     <label style="display:flex;align-items:center;gap:0.35rem;cursor:pointer;font-size:0.95rem">
       <input type="checkbox" class="fruit-check" value="${f.id}" ${enabled.includes(f.id) ? 'checked' : ''}
              style="width:1.1rem;height:1.1rem">
-      <span>${f.emoji} ${f.name}</span>
+      <span>${symHtml(f)} ${f.name}</span>
     </label>`).join('');
 
   // Jackpot symbol dropdown
@@ -2967,7 +3002,7 @@ function doSim(n) {
             <td style="text-align:right">${threes}</td>
             <td style="text-align:right;color:var(--text-dim)">${gbp(pp.three ?? 50)}</td>
             <td style="text-align:right;color:orange">−${gbp(threeCost)}</td></tr>
-        <tr><td>${jackpotFruit().emoji} Jackpot prizes</td>
+        <tr><td>${symHtml(jackpotFruit())} Jackpot prizes</td>
             <td style="text-align:right">${jacks}</td>
             <td style="text-align:right;color:var(--text-dim)">${gbp(pp.jackpot ?? 200)}</td>
             <td style="text-align:right;color:orange">−${gbp(jackpotCost)}</td></tr>
@@ -2995,7 +3030,7 @@ function doSim(n) {
           <th style="text-align:right">Expected</th><th style="text-align:right">Δ</th>
         </tr></thead>
         <tbody>
-          ${simRow(jackpotFruit().emoji + ' Jackpot (3× ' + jackpotFruit().name + ')', pct(jacks), ((cfg.jackpotChance || 0) * 100).toFixed(2) + '%')}
+          ${simRow(symHtml(jackpotFruit()) + ' Jackpot (3× ' + jackpotFruit().name + ')', pct(jacks), ((cfg.jackpotChance || 0) * 100).toFixed(2) + '%')}
           ${simRow('🎰 Three-of-a-kind', pct(threes), expThree + '%')}
           ${simRow('🎉 Pair', pct(twos), expTwo + '%')}
           ${simRow('✅ Any win', pct(wins), expWin + '%')}
