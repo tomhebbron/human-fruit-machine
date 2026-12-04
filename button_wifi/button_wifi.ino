@@ -23,12 +23,12 @@
  *   Top cabinet sq.  GPIO 13   NUM_TOP         ambient / celebration
  *   Main panel sq.   GPIO  4   NUM_MAIN        ambient / celebration
  *   Buttons panel    GPIO 16   NUM_BTNPANEL    ambient / celebration
- *   Reel borders ×3  GPIO 18   NUM_REEL each   per-window state: chase
+ *   Reel borders ×3  GPIO 23   NUM_REEL each   per-window state: chase
  *                                              while spinning, gold on
  *                                              lock, green on match,
  *                                              red on lose, gold strobe
  *                                              on jackpot
- *   The three reel-window borders are ONE chain on GPIO 18: exit of
+ *   The three reel-window borders are ONE chain on GPIO 23: exit of
  *   window 1 feeds DIN of window 2, then window 3 — left to right.
  *   Every segment joint: 3 wires (5V, GND, DATA), DOUT→DIN direction.
  *   Set the NUM_ defines below to your real segment counts.
@@ -48,11 +48,13 @@
  *            from the pin at 3.3 V and PWM'd in software. The button's
  *            LED module had its 742 Ω resistor swapped for 220 Ω so the
  *            LED runs off 3.3 V — so NO 12 V, no MOSFET, no mains.
- *     RED    (spin):  switch GPIO 19    LED GPIO 23  (favoured flash)
- *     BLUE   (egg 0): switch GPIO 33    LED GPIO 25
- *     WHITE  (egg 2): switch GPIO 21    LED GPIO 26
- *     GREEN  (egg 3): switch GPIO 22    LED GPIO 27
- *     YELLOW (egg 4): switch GPIO 32    LED GPIO 17
+ *     RED    (spin):  switch GPIO 14    LED GPIO 17  (favoured flash)
+ *     BLUE   (egg 0): switch GPIO 33    LED GPIO 21
+ *     WHITE  (egg 2): switch GPIO 25    LED GPIO 19
+ *     GREEN  (egg 3): switch GPIO 26    LED GPIO 18
+ *     YELLOW (egg 4): switch GPIO 27    LED GPIO 5
+ *   Pins are grouped so a 5-way plug fits each side of the board:
+ *   switches D33 D25 D26 D27 D14 (left), lamps D21 D19 D18 D5 TX2 (right).
  *   Red starts the spin (its LED breathes "press me"); the four colours
  *   play party horn / crowd / boing / raspberry. The force-jackpot cheat
  *   is deliberately NOT on any public button (kept on the keyboard).
@@ -117,7 +119,7 @@ const char* AP_PASS = "fruitfair";
 #define PIN_TOP       13
 #define PIN_MAIN       4
 #define PIN_BTNPANEL  16
-#define PIN_REELS     18
+#define PIN_REELS     23
 #define NUM_TOP       40   // square around top cabinet area
 #define NUM_MAIN      30   // around the main panel
 #define NUM_BTNPANEL  20   // around the buttons panel
@@ -137,12 +139,12 @@ CRGB    leds[TOTAL_LEDS];
 uint8_t gHue = 0;
 
 // ── Buttons (5 in a row: blue white green yellow red) ────────────
-const int BUTTON_PIN   = 19;   // RED spin button switch
-const int SPIN_LED_PIN = 23;   // RED button lamp (favoured "press me" flash)
+const int BUTTON_PIN   = 14;   // RED spin button switch
+const int SPIN_LED_PIN = 17;   // RED button lamp (favoured "press me" flash)
 const int LED_PIN      = 2;    // onboard LED (AP up / sync activity)
 const int EGG_COUNT    = 4;
-const int EGG_SW[]     = {33, 21, 22, 32};   // blue / white / green / yellow switches
-const int EGG_LED[]    = {25, 26, 27, 17};   // their lamps (3.3 V direct from GPIO)
+const int EGG_SW[]     = {33, 25, 26, 27};   // blue / white / green / yellow switches
+const int EGG_LED[]    = {21, 19, 18, 5};    // their lamps (3.3 V direct from GPIO)
 // Which web-app egg each colour button fires:
 //   0 = party horn (blue), 2 = crowd "ooh" (white),
 //   3 = boing (green),      4 = raspberry (yellow).

@@ -381,7 +381,9 @@ input pin per switch. The WS2812B strips take 5 V straight from the bank
 
 Do NOT put inputs on GPIO 34-39 — those pins are input-only with no
 internal pull-ups (the old firmwares' egg switches on 35/36 floated and
-fired at random; that is why they moved to 33/21/22).
+fired at random). Current board: ESP32 DevKit V1, 30-pin, USB-C. Switches are the
+adjacent pins D33 D25 D26 D27 D14 and lamps D21 D19 D18 D5 TX2 so each group
+fits a 5-way plug; reel strip data is GPIO 23 (no strips fitted yet).
 
 The booth uses an iPad as the volunteer display, running this page in
 full-screen Safari on the ESP32's access point. Fete-day iPad checklist:

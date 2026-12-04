@@ -982,19 +982,19 @@
       <p style="color:var(--text-dim);font-size:0.85rem;margin-bottom:0.8rem">
         ESP32 DevKit (38-pin, WROOM). Wire each switch between its GPIO and GND (internal pull-up).
         Each lamp is driven straight from its GPIO (3.3 V, 220 &Omega; in the module) to GND.
-        Buttons left to right. Reference copy of <code>button_wifi/HARDWARE.md</code>; if the firmware pins change, update both.
+        Buttons left to right. Board: ESP32 DevKit V1, 30-pin. Switches are five adjacent pins on the left edge (D33 D25 D26 D27 D14, top to bottom) and lamps five on the right edge (D21 D19 D18 D5 TX2): one 5-way socket per side. Reference copy of <code>button_wifi/HARDWARE.md</code>; if the firmware pins change, update both.
       </p>
       <table class="wiring-table">
         <tr><th>Button</th><th>Does</th><th>Switch GPIO</th><th>Lamp GPIO</th></tr>
-        <tr><td><span class="wdot" style="background:#2979ff"></span> Blue</td><td>Party horn</td><td>33</td><td>25</td></tr>
-        <tr><td><span class="wdot" style="background:#fff"></span> White</td><td>Crowd "ooh"</td><td>21</td><td>26</td></tr>
-        <tr><td><span class="wdot" style="background:#00c853"></span> Green</td><td>Boing</td><td>22</td><td>27</td></tr>
-        <tr><td><span class="wdot" style="background:#ffd600"></span> Yellow</td><td>Raspberry</td><td>32</td><td>17</td></tr>
-        <tr><td><span class="wdot" style="background:#ff1744"></span> Red</td><td><b>SPIN</b></td><td>19</td><td>23</td></tr>
+        <tr><td><span class="wdot" style="background:#2979ff"></span> Blue</td><td>Party horn</td><td>33 (D33)</td><td>21 (D21)</td></tr>
+        <tr><td><span class="wdot" style="background:#fff"></span> White</td><td>Crowd "ooh"</td><td>25 (D25)</td><td>19 (D19)</td></tr>
+        <tr><td><span class="wdot" style="background:#00c853"></span> Green</td><td>Boing</td><td>26 (D26)</td><td>18 (D18)</td></tr>
+        <tr><td><span class="wdot" style="background:#ffd600"></span> Yellow</td><td>Raspberry</td><td>27 (D27)</td><td>5 (D5)</td></tr>
+        <tr><td><span class="wdot" style="background:#ff1744"></span> Red</td><td><b>SPIN</b></td><td>14 (D14)</td><td>17 (TX2)</td></tr>
       </table>
       <table class="wiring-table">
         <tr><th>LED strip (WS2812B, 5 V)</th><th>Data GPIO</th></tr>
-        <tr><td>Reel-window borders x3 (one chain, left to right, 330 &Omega; on data)</td><td>18</td></tr>
+        <tr><td>Reel-window borders x3 (one chain, left to right, 330 &Omega; on data)</td><td>23</td></tr>
         <tr><td>Top cabinet</td><td>13</td></tr>
         <tr><td>Main panel</td><td>4</td></tr>
         <tr><td>Buttons panel</td><td>16</td></tr>
@@ -1002,7 +1002,7 @@
       </table>
       <div class="key-guide" style="margin-top:0.8rem">
         <div class="key-pill"><span>Power: one 5 V USB bank. ESP32 on its 5V pin; strips straight from the bank, not through the ESP32. Common GND everywhere.</span></div>
-        <div class="key-pill"><span>Never wire a switch to GPIO 34-39 (no pull-ups, they float) or GPIO 6-11 (flash).</span></div>
+        <div class="key-pill"><span>Strips are not fitted yet. Never wire a switch to D34, D35, VP, VN (no pull-ups, they float) or GPIO 6-11 (flash).</span></div>
         <div class="key-pill"><span>On power-up the lamps chase blue, white, green, yellow, red, then a rainbow races the strips. A lamp or window that stays dark is a bad connection.</span></div>
         <div class="key-pill"><span>Set <code>NUM_TOP / NUM_MAIN / NUM_BTNPANEL / NUM_REEL</code> in the firmware to your real strip lengths; keep <code>LED_BRIGHT</code> at 160 or less.</span></div>
       </div>
@@ -1071,7 +1071,7 @@
 <script>
 'use strict';
 
-const VERSION = '2026-12-04.7';
+const VERSION = '2026-12-04.8';
 
 // ═══════════════════════════════════════════════════════════════
 //  FRUITS

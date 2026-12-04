@@ -44,11 +44,11 @@
 #define PIN_TOP       13
 #define PIN_MAIN       4
 #define PIN_BTNPANEL  16
-#define PIN_REELS     18
+#define PIN_REELS     23
 #define NUM_TOP       40   // square around top cabinet area
 #define NUM_MAIN      30   // around the main panel
 #define NUM_BTNPANEL  20   // around the buttons panel
-#define NUM_REEL      12   // PER reel window (3 windows chained on GPIO 18)
+#define NUM_REEL      12   // PER reel window (3 windows chained on GPIO 23)
 #define NUM_REELS_ALL (NUM_REEL * 3)
 #define TOTAL_LEDS    (NUM_TOP + NUM_MAIN + NUM_BTNPANEL + NUM_REELS_ALL)
 #define LED_BRIGHT    120   // keep modest on the bench
@@ -57,14 +57,14 @@ CRGB leds[TOTAL_LEDS];
 uint8_t hue = 0;
 
 // ── Buttons / sensors (identical to button_wifi.ino) ────────────
-const int BUTTON_PIN   = 19;          // big spin button  -> GND
-const int SPIN_LED_PIN = 23;          // spin button lamp
-const int COIN_PIN     = 32;          // KY-010 coin OUT (LOW = coin)
+const int BUTTON_PIN   = 14;          // RED spin button switch -> GND
+const int SPIN_LED_PIN = 17;          // RED button lamp
 const int ONBOARD_LED  = 2;           // onboard blue LED
-const int EGG_SW[3]    = {33, 21, 22};// egg switches under windows 0/1/2 -> GND
-const int EGG_LED[3]   = {25, 26, 27};// egg button lamps
+const int EGG_SW[4]    = {33, 25, 26, 27};  // blue / white / green / yellow switches -> GND
+const int EGG_LED[4]   = {21, 19, 18, 5};   // their lamps
+const char* EGG_NAME[4] = {"BLUE", "WHITE", "GREEN", "YELLOW"};
 
-int lastButton = HIGH, lastCoin = HIGH, lastEgg[3] = {HIGH, HIGH, HIGH};
+int lastButton = HIGH, lastEgg[4] = {HIGH, HIGH, HIGH, HIGH};
 
 void setup() {
   Serial.begin(115200);
@@ -76,10 +76,9 @@ void setup() {
   Serial.println();
 
   pinMode(BUTTON_PIN,  INPUT_PULLUP);
-  pinMode(COIN_PIN,    INPUT_PULLUP);
   pinMode(ONBOARD_LED, OUTPUT);
   pinMode(SPIN_LED_PIN, OUTPUT);
-  for (int i = 0; i < 3; i++) {
+  for (int i = 0; i < 4; i++) {
     pinMode(EGG_SW[i],  INPUT_PULLUP);
     pinMode(EGG_LED[i], OUTPUT);
   }
@@ -98,26 +97,22 @@ void loop() {
 
   // Big spin button: print on press, mirror to its lamp + onboard LED while held.
   int b = digitalRead(BUTTON_PIN);
-  if (b == LOW && lastButton == HIGH) Serial.println("SPIN button   (GPIO 19)");
+  if (b == LOW && lastButton == HIGH) Serial.println("RED (spin) button   (GPIO 14)");
   lastButton = b;
   digitalWrite(SPIN_LED_PIN, b == LOW ? HIGH : LOW);
   digitalWrite(ONBOARD_LED,  b == LOW ? HIGH : LOW);
 
-  // Egg buttons: print on press, light that egg's lamp while held.
-  for (int i = 0; i < 3; i++) {
+  // Colour buttons: print on press, light that button's lamp while held.
+  for (int i = 0; i < 4; i++) {
     int e = digitalRead(EGG_SW[i]);
     if (e == LOW && lastEgg[i] == HIGH) {
-      Serial.print("EGG button ");  Serial.print(i);
-      Serial.print("   (GPIO ");    Serial.print(EGG_SW[i]);  Serial.println(")");
+      Serial.print(EGG_NAME[i]); Serial.print(" button   (switch GPIO ");
+      Serial.print(EGG_SW[i]);   Serial.print(", lamp GPIO ");
+      Serial.print(EGG_LED[i]);  Serial.println(")");
     }
     lastEgg[i] = e;
     digitalWrite(EGG_LED[i], e == LOW ? HIGH : LOW);
   }
-
-  // Coin sensor: KY-010 pulls LOW when a coin passes.
-  int c = digitalRead(COIN_PIN);
-  if (c == LOW && lastCoin == HIGH) Serial.println("COIN detected (GPIO 32)");
-  lastCoin = c;
 
   delay(16);   // ~60 fps; plenty responsive for button presses
 }
