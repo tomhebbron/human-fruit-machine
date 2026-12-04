@@ -1030,12 +1030,18 @@
 <script>
 'use strict';
 
-const VERSION = '2026-07-12.1';
+const VERSION = '2026-12-04.1';
 
 // ═══════════════════════════════════════════════════════════════
 //  FRUITS
 // ═══════════════════════════════════════════════════════════════
 const FRUITS = [
+  // Christmas fair symbols. No bauble / candy cane emoji exists, so these are
+  // the nearest lookalikes; swap the emoji here if you find better.
+  { id: 'present',    emoji: '🎁', name: 'Present',    weight: 22 },
+  { id: 'bauble',     emoji: '🔮', name: 'Bauble',     weight: 22 },
+  { id: 'candycane',  emoji: '🍬', name: 'Candy Cane', weight: 22 },
+  { id: 'coin',       emoji: '🪙', name: 'Gold Coin',  weight:  4 },
   { id: 'cherry',     emoji: '🍒', name: 'Cherry',     weight: 22 },
   { id: 'lemon',      emoji: '🍋', name: 'Lemon',      weight: 20 },
   { id: 'orange',     emoji: '🍊', name: 'Orange',     weight: 18 },
@@ -1055,7 +1061,7 @@ function activeFruits() {
 }
 
 function jackpotFruit() {
-  return FRUITS.find(f => f.id === (cfg && cfg.jackpotFruit)) || FRUITS.find(f => f.id === 'star') || FRUITS[0];
+  return FRUITS.find(f => f.id === (cfg && cfg.jackpotFruit)) || FRUITS.find(f => f.id === 'coin') || FRUITS[0];
 }
 
 function weightedRandom(pool) {
@@ -1140,10 +1146,10 @@ const DEFAULTS = {
   volunteerMode: false,  // true = booth iPad: full-screen fruits + countdowns for helpers
   // Which fruit are in play (ids from the FRUITS catalog). Set to what you've
   // actually got as prizes on the day. Need at least 3 for a sensible game.
-  fruits:       ['cherry', 'lemon', 'orange', 'apple', 'banana', 'strawberry'],
+  fruits:       ['present', 'bauble', 'candycane', 'coin'],
   // Jackpot = three of THIS fruit. Independent of the normal three-of-a-kind,
   // so three-jackpot-fruit only ever lands on a jackpot roll (never by chance).
-  jackpotFruit: 'star',
+  jackpotFruit: 'coin',
   jackpotChance: 0.002, // ~1 in 500 spins
   threeChance:  0.05,
   twoChance:    0.20,
@@ -2082,7 +2088,7 @@ function volRender() {
   if (state === 'result' && _lastResult) {
     const r     = _lastResult;
     const cls   = r.type === 'jackpot' ? 'jackpot' : r.type === 'none' ? 'lose' : 'win';
-    const head  = { jackpot: '⭐ JACKPOT! ⭐', three: 'THREE OF A KIND!', two: 'PAIR!', none: 'NO WIN' }[r.type];
+    const head  = { jackpot: jackpotFruit().emoji + ' JACKPOT! ' + jackpotFruit().emoji, three: 'THREE OF A KIND!', two: 'PAIR!', none: 'NO WIN' }[r.type];
     const prize = r.type === 'none' ? 'Better luck next time! 🤞' : '🎁 ' + cfg.prizes[r.type];
     const fruits = (_volReels || []).map(f =>
       `<span class="${r.match && f.id === r.match.id ? '' : 'dim'}">${f.emoji}</span>`).join(' ');

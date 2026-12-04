@@ -142,7 +142,7 @@ const int SPIN_LED_PIN = 23;   // RED button lamp (favoured "press me" flash)
 const int LED_PIN      = 2;    // onboard LED (AP up / sync activity)
 const int EGG_COUNT    = 4;
 const int EGG_SW[]     = {33, 21, 22, 32};   // blue / white / green / yellow switches
-const int EGG_LED[]    = {25, 26, 27, 17};   // their lamps (optional, 12 V via driver)
+const int EGG_LED[]    = {25, 26, 27, 17};   // their lamps (3.3 V direct from GPIO)
 // Which web-app egg each colour button fires:
 //   0 = party horn (blue), 2 = crowd "ooh" (white),
 //   3 = boing (green),      4 = raspberry (yellow).
