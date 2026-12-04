@@ -1071,7 +1071,7 @@
 <script>
 'use strict';
 
-const VERSION = '2026-12-04.6';
+const VERSION = '2026-12-04.7';
 
 // ═══════════════════════════════════════════════════════════════
 //  FRUITS
@@ -1087,9 +1087,10 @@ const SVG_BAUBLE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
 const SVG_CANE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' +
   '<defs><pattern id="s" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(40)">' +
   '<rect width="11" height="11" fill="#fff"/><rect width="5.5" height="11" fill="#d91e2e"/></pattern>' +
-  '<mask id="m"><path d="M40 58V26A12 12 0 0 0 16 26V31" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/></mask></defs>' +
-  '<path d="M40 58V26A12 12 0 0 0 16 26V31" fill="none" stroke="#8c1019" stroke-width="12.5" stroke-linecap="round"/>' +
-  '<rect width="64" height="64" fill="url(#s)" mask="url(#m)"/></svg>';
+  '<mask id="m"><path d="M40 52V26A12 12 0 0 0 16 26V31" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/></mask></defs>' +
+  '<g transform="translate(32 32) rotate(16) scale(1.08) translate(-28 -33)">' +
+  '<path d="M40 52V26A12 12 0 0 0 16 26V31" fill="none" stroke="#8c1019" stroke-width="12.5" stroke-linecap="round"/>' +
+  '<rect x="-60" y="-60" width="180" height="180" fill="url(#s)" mask="url(#m)"/></g></svg>';
 
 // HTML for a symbol: drawn image if it has one, else its emoji. Sized by the
 // surrounding font-size so it drops in wherever an emoji was.
