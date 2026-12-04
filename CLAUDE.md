@@ -32,7 +32,7 @@ debugging history of this project — especially the iOS Safari audio saga.
 
 * **One file** for the entire web app: `index.html`. Inline CSS + inline JS.
   No build step, no bundler, no npm. Open in a browser and it runs.
-* **Deployment**: GitHub Pages, from branch `claude/wonderful-dirac-chbll2`,
+* **Deployment**: GitHub Pages, from branch `main`,
   configured via `.github/workflows/deploy-pages.yml`. Every push to that
   branch triggers a deploy. There is **no preview environment** — push to
   the branch IS publish to production.
@@ -63,7 +63,7 @@ REVIEW.md               # 2026-07 project review: findings + priorities
 
 ## Working in this repo
 
-* **Branch**: always commit to `claude/wonderful-dirac-chbll2` —
+* **Branch**: always commit to `main` —
   it's the one wired to GitHub Pages.
 * **Version string**: bump `const VERSION` in `index.html` on every
   user-visible change. It's displayed at the bottom of the admin panel
