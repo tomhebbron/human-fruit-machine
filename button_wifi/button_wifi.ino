@@ -152,7 +152,8 @@ const int EGG_LED[]    = {21, 19, 18, 5};    // their lamps (3.3 V direct from G
 const int EGG_SEND[]   = {0, 2, 3, 4};
 
 const unsigned long BTN_DEBOUNCE_MS = 40;
-const unsigned long EGG_DEBOUNCE_MS = 200;
+const unsigned long EGG_DEBOUNCE_MS = 200;   // minimum gap between repeat presses
+const unsigned long EGG_STABLE_MS   = 30;    // must read LOW this long to count
 
 // ── Server ───────────────────────────────────────────────────────
 AsyncWebServer server(80);
@@ -771,20 +772,26 @@ void loop() {
   }
 
   // Colour buttons (blue/white/green/yellow) — play easter-egg sounds.
+  // The pin must read LOW continuously for EGG_STABLE_MS before it counts, so a
+  // noise spike on a long wire or a bouncing contact can't fire a sound.
+  static bool          eggRaw[EGG_COUNT]    = {};
   static bool          eggHeld[EGG_COUNT]   = {};
+  static unsigned long eggChange[EGG_COUNT] = {};
   static unsigned long eggLastMs[EGG_COUNT] = {};
   for (int i = 0; i < EGG_COUNT; i++) {
-    bool pressed = (digitalRead(EGG_SW[i]) == LOW);
-    if (pressed && !eggHeld[i] && (now - eggLastMs[i]) > EGG_DEBOUNCE_MS) {
-      eggHeld[i]   = true;
-      eggLastMs[i] = now;
-      eggFlash     = i;
-      char buf[24];
-      snprintf(buf, sizeof(buf), "{\"t\":\"egg\",\"n\":%d}", EGG_SEND[i]);
-      broadcast(buf);
-      setLight(LM_EGG);
-    } else if (!pressed) {
-      eggHeld[i] = false;
+    bool raw = (digitalRead(EGG_SW[i]) == LOW);
+    if (raw != eggRaw[i]) { eggRaw[i] = raw; eggChange[i] = now; }
+    if (raw != eggHeld[i] && (now - eggChange[i]) >= EGG_STABLE_MS) {
+      eggHeld[i] = raw;
+      if (raw && (now - eggLastMs[i]) > EGG_DEBOUNCE_MS) {
+        eggLastMs[i] = now;
+        eggFlash     = i;
+        char buf[24];
+        snprintf(buf, sizeof(buf), "{\"t\":\"egg\",\"n\":%d}", EGG_SEND[i]);
+        broadcast(buf);
+        setLight(LM_EGG);
+        Serial.printf("EGG %d pressed (switch GPIO %d)\n", i, EGG_SW[i]);
+      }
     }
   }
 
