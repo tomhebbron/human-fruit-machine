@@ -454,6 +454,10 @@
 
     /* ── Key guide (admin cheat sheet) ── */
     .key-guide { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1rem; }
+    .wiring-table { width: 100%; border-collapse: collapse; margin-bottom: 0.9rem; font-size: 0.9rem; }
+    .wiring-table th { text-align: left; color: var(--gold); font-size: 0.75rem; text-transform: uppercase; padding: 0.3rem 0.4rem; border-bottom: 1px solid rgba(255,255,255,0.15); }
+    .wiring-table td { padding: 0.4rem; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .wdot { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 50%; vertical-align: middle; margin-right: 0.3rem; }
     .key-pill {
       background: var(--surface2);
       border: 1px solid rgba(255,255,255,0.12);
@@ -679,27 +683,27 @@
         <div class="reel" id="reel-0">
           <div class="reel-label">Volunteer 1</div>
           <div class="reel-drum">
-            <span class="reel-face above" id="above-0">🍊</span>
-            <span class="reel-face center" id="emoji-0">🍒</span>
-            <span class="reel-face below" id="below-0">🍋</span>
+            <span class="reel-face above" id="above-0">🍬</span>
+            <span class="reel-face center" id="emoji-0">🎁</span>
+            <span class="reel-face below" id="below-0">🔮</span>
           </div>
           <div class="reel-name" id="name-0"></div>
         </div>
         <div class="reel" id="reel-1">
           <div class="reel-label">Volunteer 2</div>
           <div class="reel-drum">
-            <span class="reel-face above" id="above-1">🍒</span>
-            <span class="reel-face center" id="emoji-1">🍋</span>
-            <span class="reel-face below" id="below-1">🍇</span>
+            <span class="reel-face above" id="above-1">🎁</span>
+            <span class="reel-face center" id="emoji-1">🔮</span>
+            <span class="reel-face below" id="below-1">🍬</span>
           </div>
           <div class="reel-name" id="name-1"></div>
         </div>
         <div class="reel" id="reel-2">
           <div class="reel-label">Volunteer 3</div>
           <div class="reel-drum">
-            <span class="reel-face above" id="above-2">🍋</span>
-            <span class="reel-face center" id="emoji-2">🍊</span>
-            <span class="reel-face below" id="below-2">🍒</span>
+            <span class="reel-face above" id="above-2">🔮</span>
+            <span class="reel-face center" id="emoji-2">🍬</span>
+            <span class="reel-face below" id="below-2">🎁</span>
           </div>
           <div class="reel-name" id="name-2"></div>
         </div>
@@ -751,6 +755,7 @@
       <button class="tab"        data-tab="settings">🔧 Settings</button>
       <button class="tab"        data-tab="history">📋 Log</button>
       <button class="tab"        data-tab="keys">⌨️ Keys</button>
+      <button class="tab"        data-tab="wiring">🔌 Wiring</button>
       <button class="tab"        data-tab="sfx">🔊 SFX</button>
       <button class="tab"        data-tab="calibrate">🎲 Calibrate</button>
     </div>
@@ -972,6 +977,41 @@
       </p>
     </div>
 
+    <div id="tab-wiring" class="tab-panel">
+      <p style="color:var(--text-dim);font-size:0.85rem;margin-bottom:0.8rem">
+        ESP32 DevKit (38-pin, WROOM). Wire each switch between its GPIO and GND (internal pull-up).
+        Each lamp is driven straight from its GPIO (3.3 V, 220 &Omega; in the module) to GND.
+        Buttons left to right. Reference copy of <code>button_wifi/HARDWARE.md</code>; if the firmware pins change, update both.
+      </p>
+      <table class="wiring-table">
+        <tr><th>Button</th><th>Does</th><th>Switch GPIO</th><th>Lamp GPIO</th></tr>
+        <tr><td><span class="wdot" style="background:#2979ff"></span> Blue</td><td>Party horn</td><td>33</td><td>25</td></tr>
+        <tr><td><span class="wdot" style="background:#fff"></span> White</td><td>Crowd "ooh"</td><td>21</td><td>26</td></tr>
+        <tr><td><span class="wdot" style="background:#00c853"></span> Green</td><td>Boing</td><td>22</td><td>27</td></tr>
+        <tr><td><span class="wdot" style="background:#ffd600"></span> Yellow</td><td>Raspberry</td><td>32</td><td>17</td></tr>
+        <tr><td><span class="wdot" style="background:#ff1744"></span> Red</td><td><b>SPIN</b></td><td>19</td><td>23</td></tr>
+      </table>
+      <table class="wiring-table">
+        <tr><th>LED strip (WS2812B, 5 V)</th><th>Data GPIO</th></tr>
+        <tr><td>Reel-window borders x3 (one chain, left to right, 330 &Omega; on data)</td><td>18</td></tr>
+        <tr><td>Top cabinet</td><td>13</td></tr>
+        <tr><td>Main panel</td><td>4</td></tr>
+        <tr><td>Buttons panel</td><td>16</td></tr>
+        <tr><td>Onboard blue LED (heartbeat)</td><td>2</td></tr>
+      </table>
+      <div class="key-guide" style="margin-top:0.8rem">
+        <div class="key-pill"><span>Power: one 5 V USB bank. ESP32 on its 5V pin; strips straight from the bank, not through the ESP32. Common GND everywhere.</span></div>
+        <div class="key-pill"><span>Never wire a switch to GPIO 34-39 (no pull-ups, they float) or GPIO 6-11 (flash).</span></div>
+        <div class="key-pill"><span>On power-up the lamps chase blue, white, green, yellow, red, then a rainbow races the strips. A lamp or window that stays dark is a bad connection.</span></div>
+        <div class="key-pill"><span>Set <code>NUM_TOP / NUM_MAIN / NUM_BTNPANEL / NUM_REEL</code> in the firmware to your real strip lengths; keep <code>LED_BRIGHT</code> at 160 or less.</span></div>
+      </div>
+      <p style="color:var(--text-dim);font-size:0.85rem;margin-top:0.8rem">
+        Only work when this page is served by the ESP32 (<code>http://192.168.4.1</code>):
+        <a href="/status" target="_blank" style="color:var(--gold)">/status</a> (sync result, free space, clock) and
+        <a href="/wifi" target="_blank" style="color:var(--gold)">/wifi</a> (booth WiFi for sync).
+      </p>
+    </div>
+
     <div id="tab-sfx" class="tab-panel">
       <p style="color:var(--text-dim);font-size:0.85rem;margin-bottom:1rem">
         Upload MP3 or WAV to replace any synthesised sound. Files are saved in your browser — no re-upload needed.
@@ -1030,7 +1070,7 @@
 <script>
 'use strict';
 
-const VERSION = '2026-12-04.3';
+const VERSION = '2026-12-04.5';
 
 // ═══════════════════════════════════════════════════════════════
 //  FRUITS
