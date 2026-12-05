@@ -137,11 +137,16 @@ way…" — you won't. That door is closed. Use HTML5 `<audio>`.
 * `playUrl(url, vol)` — grab a free pool element, set `src`, play.
 * `playBaked(key, dur, vol, renderFn)` — bake-if-needed then `playUrl`.
 * `bundledEl(key)` / `playBundledEl(key, vol)` — dedicated preloaded
-  element per bundled file. The element's `error` event flips
-  `_bFailed[key]` so callers fall back to the synth. `playBundled` is
-  now just a delegate to `playBundledEl` — every bundled sound goes
-  through the 404-aware path because an ESP32-hosted page with a failed
-  sound sync would otherwise play silence.
+  element per bundled file; its `error` event flips `_bFailed[key]` so
+  callers fall back to the synth. Now only the fallback path.
+* `preloadBundled()` / `fetchBundled(key)` / `_bBlob` — at page load each
+  bundled MP3 is fetched ONCE (sequentially, up to 3 retries) into a blob
+  URL. `playBundled(key, vol)` plays `_bBlob[key]` through the pre-unlocked
+  pool, falling back to `playBundledEl` only if the fetch hasn't finished.
+  Reason: streaming each clip from the ESP32 at play time (several
+  parallel requests) made iPad sounds drop at random. A final fetch
+  failure sets `_bFailed[key]` so the synth takes over.
+* `playUrl` retries once after 120 ms if `play()` rejects.
 * `_loseAudio` / `getLoseAudio()` / `playLoseSound(vol)` — dedicated
   HTMLAudioElement for `sounds/lose.mp3` (the sad-trombone loser
   sound).
@@ -172,8 +177,10 @@ way…" — you won't. That door is closed. Use HTML5 `<audio>`.
 * `unlockPool()` plays a silent WAV (muted) on every pool element.
   After that, timer-driven plays work because each element has been
   "touched" inside a real gesture.
-* Dedicated elements (`_loseAudio`, `_spinEl`, bundled-egg elements)
-  must also be primed in `_startAudio()` for the same reason.
+* The dedicated spin element (`_spinEl`) is also primed in
+  `_startAudio()`. Do NOT prime the lose/bundled elements there: it
+  fired a burst of network requests at the ESP32. Everything else plays
+  through the pool from blob URLs.
 * The mobile coin/lever handlers also call `unlockPool()` defensively —
   it's idempotent and cheap. **Keep these calls.**
 
@@ -219,6 +226,21 @@ Default is `false` (credit mode — fete flow). **Credit mode** is for the
 school fete with wristbands: a games-master stamps a wristband for X
 goes, and the player just presses the button each time — no coin step.
 
+**After a result (anti-mash)**: kids hammer the button, so a press in
+`result` is ignored until `cfg.resultHold` seconds (default 3, admin →
+Timing) have passed AND at least `PRESS_QUIET_MS` (700 ms) since the
+previous press. After that, in credit mode ONE press starts the next spin
+directly; in coin mode it returns to `nocoin`. The page keeps the latest
+result visible regardless: `_recent` (last go) and `_lastWin` (last win,
+cleared by tapping its chip when the prize is handed over) are shown as
+chips in `#vol-last` on the volunteer display.
+
+**Button lamp** (firmware `pageState` → lamp): `result` fast blink,
+`nocoin` slow dim breathe, anything else bright breathe, spinning off.
+`lampState()` in the page maps game state onto these without reflashing:
+`nocoin` while the result lock is active ("wait"), then `ready` ("press
+now") in credit mode.
+
 `idleState()` returns the resting state for the current mode. The save
 handler calls `applyCoinMode()` (toggles `body.no-coin` class) and resets
 state to `idleState()` if currently idle, so the toggle takes effect
@@ -262,8 +284,14 @@ field to the form HTML.
 
 ### Fruit & jackpot (configurable per event)
 
-`FRUITS` is the fixed *catalog* of all symbols (8: cherry, lemon, orange,
-apple, banana, strawberry, grapes, star). What's actually **in play** is
+`FRUITS` is the fixed *catalog* of all symbols. The Christmas fair set
+comes first: present, bauble, candycane, coin (drawn as inline SVG data
+URIs via `symHtml(f)`, which returns an `<img class="sym">`; bauble and
+cane are `SVG_BAUBLE` / `SVG_CANE`), followed by the original fruit
+(cherry, lemon, orange, apple, banana, strawberry, grapes, star).
+Christmas defaults: `fruits` = present/bauble/candycane/coin,
+`jackpotFruit` `coin`, `jackpotChance` 0.002, prizes (`cfg.prizes`)
+star sticker / gold coin / chocolate Santa, `prizePence` 1/5/200. What's actually **in play** is
 `cfg.fruits` (array of ids) — the operator ticks what they've got as prizes
 that day (admin → Settings → Fruit in play; need ≥3). `activeFruits()`
 returns the enabled subset and `weightedRandom(pool)` draws from it.
@@ -299,6 +327,15 @@ bar):
 
 ## History of major changes (most recent first)
 
+* `v2026-12-05.1` — Sound reliability: bundled MP3s fetched once into blob
+  URLs and played via the pool, `playUrl` retry, less priming. Reset flow:
+  `cfg.resultHold`, `PRESS_QUIET_MS`, one-press respin in credit mode,
+  `lampState()`, persistent last-result chips on the volunteer display.
+* `v2026-12-04.x` — Christmas fair revival: new symbols (present, bauble,
+  candy cane, gold coin, SVG art), Christmas prizes and costs, admin
+  "Wiring" tab, buttons remapped to adjacent pins for 5-way plugs on a
+  new 30-pin USB-C DevKit V1 (`PINMAP_ORIGINAL` switch in firmware),
+  longer switch debounce. Default/Pages branch is now `main`.
 * `v2026-07-10.2` — Configurable price per go (`cfg.goesPerToken` +
   `cfg.tokenPence`, e.g. 3 goes per £1 token → `pricePerGo()` = 33.3p). The
   calibration sim now always shows takings / net profit / RTP from that price
@@ -383,7 +420,38 @@ Do NOT put inputs on GPIO 34-39 — those pins are input-only with no
 internal pull-ups (the old firmwares' egg switches on 35/36 floated and
 fired at random). Current board: ESP32 DevKit V1, 30-pin, USB-C. Switches are the
 adjacent pins D33 D25 D26 D27 D14 and lamps D21 D19 D18 D5 TX2 so each group
-fits a 5-way plug; reel strip data is GPIO 23 (no strips fitted yet).
+fits a 5-way plug.
+
+**Pin map (30-pin DevKit V1, `PINMAP_ORIGINAL false` in the firmware):**
+
+| Colour | Switch | Lamp |
+|--------|--------|------|
+| blue   | GPIO 33 (D33) | GPIO 21 (D21) |
+| white  | GPIO 25 (D25) | GPIO 19 (D19) |
+| green  | GPIO 26 (D26) | GPIO 18 (D18) |
+| yellow | GPIO 27 (D27) | GPIO 5 (D5) |
+| red (spin) | GPIO 14 (D14) | GPIO 17 (TX2) |
+
+Onboard LED GPIO 2. Strips: top GPIO 13 (40 px), main 4 (30), button
+panel 16 (20), reel windows 23 (12 each, three chained), `LED_BRIGHT` 160,
+330 Ω in each data line, 1000 µF across the 5 V rail. Set
+`PINMAP_ORIGINAL true` for the old board (button 19, spin lamp 23, egg
+switches 33/21/22/32, egg lamps 25/26/27/17, reels 18). Avoid GPIO 1/3
+(USB serial), 6-11 (flash), and be careful with 0/2/5/12/15 (boot straps).
+
+**Toolchain gotchas (Mac Arduino IDE)**: keep the repo and sketchbook
+OUT of iCloud/OneDrive folders (e.g. `~/Developer`); sync creates
+numbered duplicates like `src 3.cpp` in libraries and FastLED then fails
+with "multiple definition". Libraries: FastLED, ArduinoJson v7,
+ESPAsyncWebServer and AsyncTCP (both ESP32Async; NOT ESPAsyncTCP, which
+is the ESP8266 one). GitHub zips need `curl -L`. After an esptool version
+change restart the IDE. Unplug the 5 V feed when flashing over USB.
+
+**Possible 12 V upgrade (not built)**: ULN2803A driver for the button
+lamps (original 742 Ω resistors back in), WS2815 strips with a
+74AHCT125 level shifter, 12→5 V buck (≥5 A) for the ESP32, or a USB-C PD
+trigger board set to 12 V from a bank that offers it. Check the voltage
+with a meter before connecting anything.
 
 The booth uses an iPad as the volunteer display, running this page in
 full-screen Safari on the ESP32's access point. Fete-day iPad checklist:
