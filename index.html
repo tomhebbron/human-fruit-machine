@@ -492,6 +492,8 @@
     }
     body.touch-device #mobile-bar { display: flex; }
     body.touch-device #app        { padding-bottom: 80px; }
+    body.hide-bar #mobile-bar { display: none !important; }
+    body.hide-bar #app { padding-bottom: 0 !important; }
     body.no-coin #coin-status { display: none; }
 
     #vol-preview {
@@ -810,6 +812,12 @@
           </div>
           <div class="setting-row">
             <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer">
+              <input type="checkbox" id="s-hidebar" style="width:1.2rem;height:1.2rem">
+              <span>Hide the bottom coloured-button bar</span>
+            </label>
+          </div>
+          <div class="setting-row">
+            <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer">
               <input type="checkbox" id="s-volmode" style="width:1.2rem;height:1.2rem">
               <span>Volunteer display mode (booth iPad)</span>
             </label>
@@ -1083,7 +1091,7 @@
 <script>
 'use strict';
 
-const VERSION = '2026-12-05.1';
+const VERSION = '2026-12-05.2';
 
 // ═══════════════════════════════════════════════════════════════
 //  FRUITS
@@ -1220,6 +1228,7 @@ function evaluate(reels) {
 // ═══════════════════════════════════════════════════════════════
 const DEFAULTS = {
   requireCoin:   false,  // false = booth/wristband mode: no coin step, just press the button
+  hideBar: false,
   volunteerMode: false,  // true = booth iPad: full-screen fruits + countdowns for helpers
   // Which fruit are in play (ids from the FRUITS catalog). Set to what you've
   // actually got as prizes on the day. Need at least 3 for a sensible game.
@@ -2651,6 +2660,7 @@ function buildLog() {
 function syncSettingsUI() {
   document.getElementById('s-coin').checked = !!cfg.requireCoin;
   document.getElementById('s-volmode').checked = !!cfg.volunteerMode;
+  document.getElementById('s-hidebar').checked = !!cfg.hideBar;
 
   // Fruit-in-play checkboxes (built from the FRUITS catalog)
   const fc = document.getElementById('fruit-checks');
@@ -2836,6 +2846,7 @@ document.getElementById('save-settings').addEventListener('click', () => {
   cfg = {
     requireCoin:   document.getElementById('s-coin').checked,
     volunteerMode: document.getElementById('s-volmode').checked,
+    hideBar: document.getElementById('s-hidebar').checked,
     fruits:        chosenFruits,
     jackpotFruit:  document.getElementById('s-jackpot-fruit').value,
     jackpotChance: 1 / Math.max(10, oneIn),
@@ -2922,7 +2933,10 @@ document.getElementById('clear-history').addEventListener('click', () => {
 });
 
 // Apply credit-mode body class (hides the mobile coin button + coin-status pill).
-function applyCoinMode() { document.body.classList.toggle('no-coin', !cfg.requireCoin); }
+function applyCoinMode() {
+  document.body.classList.toggle('no-coin', !cfg.requireCoin);
+  document.body.classList.toggle('hide-bar', !!cfg.hideBar);
+}
 
 // Initial UI render
 applyCoinMode();
