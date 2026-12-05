@@ -624,6 +624,13 @@
       flex-shrink: 0;
     }
     #vol-main { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
+    #vol-last { flex-shrink: 0; display: flex; gap: 2vw; justify-content: center; flex-wrap: wrap; padding-top: 1vh; }
+    #vol-last:empty { display: none; }
+    .vl-chip { font-size: clamp(1rem, 2.8vw, 2rem); font-weight: 800; padding: 0.6vh 1.8vw; border-radius: 1.2rem;
+               border: 2px solid #333; background: #111; color: #aaa; text-align: center; }
+    .vl-chip small { display: block; font-size: 0.55em; font-weight: 600; color: #888; }
+    .vl-chip.win     { border-color: #00e676; color: #00e676; }
+    .vl-chip.jackpot { border-color: var(--gold); color: var(--gold); }
     .vol-idle { text-align: center; }
     .vol-idle .vi-big { font-size: clamp(3rem, 13vw, 11rem); font-weight: 900; color: #fff; }
     .vol-idle .vi-sub { font-size: clamp(1.3rem, 4.5vw, 3.2rem); color: var(--gold); margin-top: 2vh; font-weight: 700; }
@@ -873,6 +880,10 @@
             <label>Auto-reset after result (s) — 0 = manual only</label>
             <input type="number" id="s-autoreset" min="0" max="60" step="1" value="8" style="width:5rem">
           </div>
+          <div class="setting-row">
+            <label>Button locked after result (s) — presses ignored while the result is read</label>
+            <input type="number" id="s-resulthold" min="0" max="15" step="0.5" value="3" style="width:5rem">
+          </div>
         </div>
         <div class="setting-group">
           <h4>Sound</h4>
@@ -1066,12 +1077,13 @@
     <button id="vol-admin-btn" title="Admin">⚙️</button>
   </div>
   <div id="vol-main"></div>
+  <div id="vol-last"></div>
 </div>
 
 <script>
 'use strict';
 
-const VERSION = '2026-12-04.8';
+const VERSION = '2026-12-05.1';
 
 // ═══════════════════════════════════════════════════════════════
 //  FRUITS
@@ -1225,6 +1237,7 @@ const DEFAULTS = {
   spinEnd:         5500,   // when win/lose fanfare plays (after clip finishes)
   volunteerReveal: 0,      // ms after spin-start to show volunteer preview (0 = instant)
   autoReset:    8,         // seconds after result banner before auto-resetting (0 = manual only)
+  resultHold:   3,         // seconds after a result before the button works again (anti-mash)
   volume:       0.6,
   prizes: {
     two:     'A star sticker! ⭐',
@@ -1470,13 +1483,18 @@ function getPooled(url) {
   for (const a of _pool) if (a.paused || a.ended) return a;
   const a = new Audio(); a.setAttribute('playsinline', ''); _pool.push(a); return a;
 }
-function playUrl(url, vol) {
+function playUrl(url, vol, isRetry) {
   const a = getPooled(url);
   if (a.src !== url) a.src = url;
   a.volume = Math.max(0, Math.min(1, vol));
   try { a.currentTime = 0; } catch (_) {}
   const p = a.play();
-  if (p && p.catch) p.catch(e => _alog('playUrl rejected', e.name));
+  // iOS occasionally rejects a timer-driven play() (AbortError while the element
+  // is still swapping src); one quick retry on a fresh element recovers it.
+  if (p && p.catch) p.catch(e => {
+    _alog('playUrl rejected', e.name);
+    if (!isRetry) setTimeout(() => playUrl(url, vol, true), 120);
+  });
 }
 
 // Bake (if needed) then play a synth sound via HTML5.
@@ -1540,12 +1558,44 @@ const _BUNDLED_FILES = {
   egg2:      'sounds/muttley-wheeze-or-laugh.mp3',               // ⚪ white — Muttley
   egg3:      'sounds/u_wb4wgxdwxo-boing2-418548.mp3',            // 🟢 green — boing
   egg4:      'sounds/alex_jauk-funny-fart-216687.mp3',           // 🟡 yellow — fart
+  lose:      'sounds/lose.mp3',                                  // sad trombone
 };
 
-// Play a bundled file via its dedicated element so a 404 (e.g. the page is
-// served from an ESP32 whose sound sync failed) flips the failed flag and the
-// caller falls through to the synth instead of silent nothing.
+// Every bundled file is fetched once into memory at page load and played from a
+// blob: URL through the pre-unlocked pool. Streaming each clip from the ESP32 at
+// play time (iOS ignores preload, ranges, 8 parallel requests) was what made
+// some sounds randomly not play. Until a clip has arrived, the old per-file
+// element path is the fallback.
+const _bBlob = {};
+function fetchBundled(key, attempt) {
+  return fetch(_BUNDLED_FILES[key])
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+    .then(ab => {
+      _bBlob[key] = URL.createObjectURL(new Blob([ab], { type: 'audio/mpeg' }));
+      _alog('preloaded', key, ab.byteLength, 'bytes');
+    })
+    .catch(e => {
+      if (attempt < 3) return new Promise(res => setTimeout(res, 1500 * (attempt + 1)))
+                               .then(() => fetchBundled(key, attempt + 1));
+      _bFailed[key] = true;
+      if (key === 'lose') _loseFailed = true;
+      _alog('bundled missing:', _BUNDLED_FILES[key], e.message);
+    });
+}
+function preloadBundled() {
+  // One at a time: the ESP32's web server copes badly with a burst of requests.
+  const order = ['spin', 'lose', 'pairWin', 'tripleWin', 'jackpot', 'coin', 'egg1', 'egg2', 'egg3', 'egg4'];
+  let i = 0;
+  const next = () => { if (i < order.length) fetchBundled(order[i++], 0).then(next); };
+  next();
+}
+
+// Play a bundled file. Preferred: in-memory blob via the pool. Fallback: the
+// dedicated element, so a 404 (ESP32 sound sync failed) flips the failed flag
+// and the caller falls through to the synth instead of silent nothing.
 function playBundled(key, vol) {
+  if (_bFailed[key]) return false;
+  if (_bBlob[key]) { playUrl(_bBlob[key], vol); return true; }
   return playBundledEl(key, vol);
 }
 
@@ -1729,6 +1779,7 @@ function getLoseAudio() {
 }
 function playLoseSound(vol) {
   if (_loseFailed) return false;
+  if (_bBlob.lose) { playUrl(_bBlob.lose, vol); return true; }
   const a = getLoseAudio();
   try {
     a.pause();
@@ -1790,7 +1841,7 @@ function startSpinSound(vol) {
     return () => { _spinWant = false; if (_spinEl) { try { _spinEl.pause(); } catch(_){} } };
   }
   // 2) Bundled Jägerhaus clip (default), unless it 404'd.
-  const spinUrl = _bFailed.spin ? null : _BUNDLED_FILES.spin;
+  const spinUrl = _bFailed.spin ? null : (_bBlob.spin || _BUNDLED_FILES.spin);
   if (spinUrl) {
     se.loop = false;                         // clip has built-in stops — play once
     if (se.src !== spinUrl) se.src = spinUrl;
@@ -1906,7 +1957,7 @@ function playFart(vol) {
 // Easter egg handlers
 function eggParty() {
   if (playCustom('egg1', cfg.volume)) return;       // custom override via SFX tab
-  if (!playBundledEl('egg1', cfg.volume))           // bundled airhorn (if present)
+  if (!playBundled('egg1', cfg.volume))             // bundled airhorn (if present)
     playParty(cfg.volume);                          // synth fallback
   const reels = document.getElementById('reels');
   reels.classList.add('party');
@@ -1924,19 +1975,19 @@ function eggForceJackpot() {
 
 function eggCrowd() {
   if (playCustom('egg2', cfg.volume)) return;        // custom override via SFX tab
-  if (!playBundledEl('egg2', cfg.volume))            // bundled Muttley (if uploaded)
+  if (!playBundled('egg2', cfg.volume))              // bundled Muttley (if uploaded)
     playCrowdOoh(cfg.volume);                         // synth fallback
 }
 
 function eggBoing() {
   if (playCustom('egg3', cfg.volume)) return;        // custom override via SFX tab
-  if (!playBundledEl('egg3', cfg.volume))            // bundled boing
+  if (!playBundled('egg3', cfg.volume))              // bundled boing
     playBoing(cfg.volume);                            // synth fallback
 }
 
 function eggFart() {
   if (playCustom('egg4', cfg.volume)) return;        // custom override via SFX tab
-  if (!playBundledEl('egg4', cfg.volume))            // bundled fart
+  if (!playBundled('egg4', cfg.volume))              // bundled fart
     playFart(cfg.volume);                             // synth fallback
 }
 
@@ -2078,7 +2129,7 @@ function updateUI() {
 
   const isReady = (state === 'ready' || state === 'pulling');
   btn.classList.toggle('ready', isReady);
-  sendToEsp32({ t: 'state', s: state });
+  pushLamp();
 
   switch (state) {
     case 'nocoin':
@@ -2130,6 +2181,24 @@ const _volForce = _volQ.has('volunteer') ? _volQ.get('volunteer') !== '0' : null
 function isVolMode() { return _volForce !== null ? _volForce : !!cfg.volunteerMode; }
 
 let _volReels = null, _volT0 = 0, _volTick = null, _lastResult = null;
+let _recent = null, _lastWin = null;   // last go / last unclaimed win, survive the next spin
+
+// Small chips under the main volunteer view: the previous go, and any win whose
+// prize hasn't been tapped off as handed over yet.
+function volRenderLast() {
+  const el = document.getElementById('vol-last');
+  const label = { jackpot: 'JACKPOT', three: '3 of a kind', two: 'Pair', none: 'No win' };
+  const chips = [];
+  if (_lastWin && (state !== 'result' || _lastWin !== _recent))
+    chips.push(`<div class="vl-chip ${_lastWin.type === 'jackpot' ? 'jackpot' : 'win'}" data-claim="1">`
+      + `🎁 Go ${_lastWin.n}: ${label[_lastWin.type]} - ${_lastWin.prize}<small>tap when prize handed over</small></div>`);
+  if (_recent && state !== 'result' && _recent !== _lastWin)
+    chips.push(`<div class="vl-chip lose">Go ${_recent.n}: ${label[_recent.type]}</div>`);
+  el.innerHTML = chips.join('');
+}
+document.getElementById('vol-last').addEventListener('click', e => {
+  if (e.target.closest('[data-claim]')) { _lastWin = null; volRenderLast(); }
+});
 
 function volRender() {
   const scr = document.getElementById('vol-screen');
@@ -2140,6 +2209,7 @@ function volRender() {
     return;
   }
   scr.style.display = 'flex';
+  volRenderLast();
   const line = document.getElementById('vol-state-line');
   const main = document.getElementById('vol-main');
 
@@ -2240,22 +2310,43 @@ function onAhem() {
   playAhem(cfg.volume);
 }
 
+// Anti-mash: after a result the button is dead for cfg.resultHold seconds, and
+// afterwards a press only counts if the previous press was at least
+// PRESS_QUIET_MS ago, so a child still hammering the button can't skip the
+// result or chain straight into another spin.
+const PRESS_QUIET_MS = 700;
+let _lastPress = 0, _resultAt = 0;
+
 function onSpace() {
-  cancelAutoReset();
-  // Reset after result
+  const now = performance.now();
+  const gap = now - _lastPress;
+  _lastPress = now;
+
   if (state === 'result') {
+    if (now - _resultAt < (cfg.resultHold ?? 3) * 1000 || gap < PRESS_QUIET_MS) return;
+    cancelAutoReset();
     hideBanner();
     resetReels();
-    state = idleState();
-    updateUI();
+    // Credit mode: this one press starts the next spin (no separate reset press).
+    // Coin mode: back to waiting for a coin.
+    if (cfg.requireCoin) { state = idleState(); updateUI(); }
+    else startSpin();
     return;
   }
 
-  // Spin if ready or mid-pull
-  if (state === 'ready' || state === 'pulling') {
-    startSpin();
-  }
+  cancelAutoReset();
+  if (state === 'ready' || state === 'pulling') startSpin();
 }
+
+// What the cabinet's red button lamp should show. The firmware blinks on
+// 'result' (meant "press to reset"); now a press goes straight to a spin, so
+// it shows the slow dim breathe ('nocoin') while locked, then 'ready'.
+function lampState() {
+  if (state !== 'result') return state;
+  if (performance.now() - _resultAt < (cfg.resultHold ?? 3) * 1000) return 'nocoin';
+  return cfg.requireCoin ? 'result' : 'ready';
+}
+function pushLamp() { sendToEsp32({ t: 'state', s: lampState() }); }
 
 // ═══════════════════════════════════════════════════════════════
 //  SPIN
@@ -2325,8 +2416,15 @@ function startSpin() {
     else if (result.type === 'three')   playTripleWin(cfg.volume);
     else if (result.type === 'two')     playPairWin(cfg.volume);
     else                                playNoWin(cfg.volume);
+    // Remember this result past the next spin so the prize can still be handed
+    // out. _lastWin stays until a volunteer taps it as given.
+    _recent = { n: history.length, type: result.type,
+                prize: result.type === 'none' ? '' : cfg.prizes[result.type] };
+    if (result.type !== 'none') _lastWin = _recent;
+    _resultAt = performance.now();
     state = 'result';
     updateUI();
+    setTimeout(pushLamp, (cfg.resultHold ?? 3) * 1000 + 30);
     if (cfg.autoReset > 0) {
       autoResetTimer = setTimeout(() => {
         autoResetTimer = null;
@@ -2414,6 +2512,7 @@ function sendToEsp32(obj) {
 }
 
 connectEsp32Ws();  // no-op on GitHub Pages (http: check fails)
+preloadBundled();
 
 // ═══════════════════════════════════════════════════════════════
 //  KEYBOARD HANDLER
@@ -2461,15 +2560,13 @@ function _startAudio() {
   if (ov) ov.remove();
   unmuteIos();
   unlockPool();
-  // Prime every dedicated element (lose.mp3, spin clip, bundled SFX) with a
-  // muted play/pause so later timer-driven plays are allowed by iOS — and so
-  // any 404 (ESP32-hosted with a failed sound sync) flags _bFailed early,
-  // letting the game fall back to synths instead of playing silence.
-  const la = getLoseAudio();
+  // Prime the dedicated spin element with a muted play/pause so later
+  // timer-driven plays are allowed by iOS. Everything else plays through the
+  // pool (unlocked above) from preloaded blobs, so no other element is primed:
+  // that would fire a burst of network requests at the ESP32.
   const se = getSpinEl();
-  if (!se.src) se.src = _BUNDLED_FILES.spin || makeWavUrl(0, 0.05);
-  const els = ['coin', 'pairWin', 'tripleWin', 'jackpot', 'egg1', 'egg2', 'egg3', 'egg4'].map(bundledEl);
-  [la, se, ...els].filter(Boolean).forEach(el => {
+  if (!se.src) se.src = _bBlob.spin || makeWavUrl(0, 0.05);
+  [se].forEach(el => {
     try {
       el.muted = true;
       const p = el.play();
@@ -2583,6 +2680,7 @@ function syncSettingsUI() {
   document.getElementById('s-spinend').value = ((cfg.spinEnd || 5500) / 1000).toFixed(2);
   document.getElementById('s-volrev').value    = ((cfg.volunteerReveal ?? 0) / 1000).toFixed(2);
   document.getElementById('s-autoreset').value = (cfg.autoReset ?? 8).toString();
+  document.getElementById('s-resulthold').value = (cfg.resultHold ?? 3).toString();
   document.getElementById('s-vol').value   = Math.round(cfg.volume * 100);
   document.getElementById('s-prize-two').value     = cfg.prizes.two;
   document.getElementById('s-prize-three').value   = cfg.prizes.three;
@@ -2752,6 +2850,7 @@ document.getElementById('save-settings').addEventListener('click', () => {
     spinEnd:         Math.round(parseFloat(document.getElementById('s-spinend').value)   * 1000),
     volunteerReveal: Math.round(parseFloat(document.getElementById('s-volrev').value)    * 1000),
     autoReset:       parseInt(document.getElementById('s-autoreset').value)              || 0,
+    resultHold:      Math.max(0, parseFloat(document.getElementById('s-resulthold').value) || 0),
     volume:       parseInt(document.getElementById('s-vol').value) / 100,
     prizes: {
       two:     document.getElementById('s-prize-two').value,
