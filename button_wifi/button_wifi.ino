@@ -115,11 +115,22 @@ const unsigned long WIFI_JOIN_TIMEOUT_MS = 10000;   // per network
 const char* AP_SSID = "FruitMachine";
 const char* AP_PASS = "fruitfair";
 
+// ── Pin map: choose which board/wiring this is ──────────────────
+// false = new 30-pin USB-C board, 5-way plugs (switches D33 D25 D26 D27 D14,
+//         lamps D21 D19 D18 D5 TX2, reel strip GPIO 23).
+// true  = ORIGINAL 38-pin micro-USB board wired the old way (red 19/23,
+//         blue 33/25, white 21/26, green 22/27, yellow 32/17, reels 18).
+#define PINMAP_ORIGINAL false
+
 // ── LED zone config — EDIT COUNTS to your real segments ─────────
 #define PIN_TOP       13
 #define PIN_MAIN       4
 #define PIN_BTNPANEL  16
+#if PINMAP_ORIGINAL
+#define PIN_REELS     18
+#else
 #define PIN_REELS     23
+#endif
 #define NUM_TOP       40   // square around top cabinet area
 #define NUM_MAIN      30   // around the main panel
 #define NUM_BTNPANEL  20   // around the buttons panel
@@ -139,12 +150,22 @@ CRGB    leds[TOTAL_LEDS];
 uint8_t gHue = 0;
 
 // ── Buttons (5 in a row: blue white green yellow red) ────────────
+#if PINMAP_ORIGINAL
+const int BUTTON_PIN   = 19;   // RED spin button switch
+const int SPIN_LED_PIN = 23;   // RED button lamp (favoured "press me" flash)
+#else
 const int BUTTON_PIN   = 14;   // RED spin button switch
 const int SPIN_LED_PIN = 17;   // RED button lamp (favoured "press me" flash)
+#endif
 const int LED_PIN      = 2;    // onboard LED (AP up / sync activity)
 const int EGG_COUNT    = 4;
+#if PINMAP_ORIGINAL
+const int EGG_SW[]     = {33, 21, 22, 32};   // blue / white / green / yellow switches
+const int EGG_LED[]    = {25, 26, 27, 17};   // their lamps (3.3 V direct from GPIO)
+#else
 const int EGG_SW[]     = {33, 25, 26, 27};   // blue / white / green / yellow switches
 const int EGG_LED[]    = {21, 19, 18, 5};    // their lamps (3.3 V direct from GPIO)
+#endif
 // Which web-app egg each colour button fires:
 //   0 = party horn (blue), 2 = crowd "ooh" (white),
 //   3 = boing (green),      4 = raspberry (yellow).

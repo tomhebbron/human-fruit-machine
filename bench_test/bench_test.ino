@@ -40,11 +40,19 @@
 
 #include <FastLED.h>
 
+// false = new 30-pin USB-C board (5-way plugs). true = ORIGINAL board, old wiring
+// (red 19/23, blue 33/25, white 21/26, green 22/27, yellow 32/17, reels 18).
+#define PINMAP_ORIGINAL false
+
 // ── LED zones — EDIT COUNTS to your real segments ───────────────
 #define PIN_TOP       13
 #define PIN_MAIN       4
 #define PIN_BTNPANEL  16
+#if PINMAP_ORIGINAL
+#define PIN_REELS     18
+#else
 #define PIN_REELS     23
+#endif
 #define NUM_TOP       40   // square around top cabinet area
 #define NUM_MAIN      30   // around the main panel
 #define NUM_BTNPANEL  20   // around the buttons panel
@@ -57,11 +65,21 @@ CRGB leds[TOTAL_LEDS];
 uint8_t hue = 0;
 
 // ── Buttons / sensors (identical to button_wifi.ino) ────────────
+#if PINMAP_ORIGINAL
+const int BUTTON_PIN   = 19;          // RED spin button switch -> GND
+const int SPIN_LED_PIN = 23;          // RED button lamp
+#else
 const int BUTTON_PIN   = 14;          // RED spin button switch -> GND
 const int SPIN_LED_PIN = 17;          // RED button lamp
+#endif
 const int ONBOARD_LED  = 2;           // onboard blue LED
+#if PINMAP_ORIGINAL
+const int EGG_SW[4]    = {33, 21, 22, 32};  // blue / white / green / yellow switches -> GND
+const int EGG_LED[4]   = {25, 26, 27, 17};  // their lamps
+#else
 const int EGG_SW[4]    = {33, 25, 26, 27};  // blue / white / green / yellow switches -> GND
 const int EGG_LED[4]   = {21, 19, 18, 5};   // their lamps
+#endif
 const char* EGG_NAME[4] = {"BLUE", "WHITE", "GREEN", "YELLOW"};
 
 int lastButton = HIGH, lastEgg[4] = {HIGH, HIGH, HIGH, HIGH};
@@ -97,7 +115,7 @@ void loop() {
 
   // Big spin button: print on press, mirror to its lamp + onboard LED while held.
   int b = digitalRead(BUTTON_PIN);
-  if (b == LOW && lastButton == HIGH) Serial.println("RED (spin) button   (GPIO 14)");
+  if (b == LOW && lastButton == HIGH) Serial.printf("RED (spin) button   (switch GPIO %d, lamp GPIO %d)\n", BUTTON_PIN, SPIN_LED_PIN);
   lastButton = b;
   digitalWrite(SPIN_LED_PIN, b == LOW ? HIGH : LOW);
   digitalWrite(ONBOARD_LED,  b == LOW ? HIGH : LOW);
